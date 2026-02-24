@@ -1,0 +1,25 @@
+# STIVE - Dev local : PostgreSQL uniquement (API lancée en local avec pnpm)
+# Permet de faire tourner l'API en mode watch sans rebuild Docker
+
+name: stive-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: stive
+      POSTGRES_PASSWORD: stive_secret
+      POSTGRES_DB: stive
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stive -d stive"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data_dev:

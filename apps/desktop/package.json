@@ -1,0 +1,30 @@
+{
+  "name": "@stive/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "dev": "electron .",
+    "build": "electron-builder --win",
+    "build:dir": "electron-builder --win dir",
+    "clean": "rm -rf dist out"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.negosud.stive",
+    "productName": "NEGOSUD Back-office",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "preload.js"],
+    "win": {
+      "target": ["nsis"]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

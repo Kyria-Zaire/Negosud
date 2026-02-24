@@ -1,0 +1,206 @@
+// STIVE - Modèle de données NEGOSUD (MCD final)
+// Prisma 6 - PostgreSQL | Scalable : 10k articles, 500 commandes/jour (PRD)
+// Indexes pensés pour perf catalogue, stock critique, historique commandes
+
+generator client {
+  provider = "prisma-client-js"
+  // Sortie dans le package pour que pnpm utilise ce client (évite .pnpm/.prisma obsolète)
+  output   = "../generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums (cohérence métier + typage fort)
+// ---------------------------------------------------------------------------
+
+enum FamilleType {
+  ROUGE
+  BLANC
+  ROSE
+  BULLES
+  LIQUOREUX
+  AUTRE
+}
+
+enum StatutCommandeFournisseur {
+  BROUILLON
+  EN_ATTENTE
+  ENVOYEE
+  RECUE
+  ANNULEE
+}
+
+enum StatutCommandeClient {
+  PANIER
+  VALIDEE
+  EXPEDIEE
+  ANNULEE
+}
+
+enum TypeMouvementStock {
+  ENTREE
+  SORTIE
+  INVENTAIRE
+  AJUSTEMENT
+}
+
+// ---------------------------------------------------------------------------
+// Référentiels
+// ---------------------------------------------------------------------------
+
+model Famille {
+  id        String      @id @default(cuid())
+  nom       String
+  type      FamilleType? @default(AUTRE)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  articles  Article[]
+
+  @@index([type])
+}
+
+model Maison {
+  id        String   @id @default(cuid())
+  nom       String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  articles  Article[]
+}
+
+model Fournisseur {
+  id         String   @id @default(cuid())
+  nom        String
+  email      String?
+  telephone  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  commandes  CommandeFournisseur[]
+  articles   Article[]
+
+  @@index([nom])
+}
+
+model Client {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  nom       String?
+  adresse   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  commandes CommandeClient[]
+
+  @@index([email])
+}
+
+// ---------------------------------------------------------------------------
+// Catalogue & stock
+// ---------------------------------------------------------------------------
+
+model Article {
+  id            String    @id @default(cuid())
+  libelle       String
+  reference     String    @unique
+  annee         Int?
+  prixUnitaire  Decimal   @db.Decimal(10, 2)
+  prixCarton    Decimal?  @db.Decimal(10, 2)
+  seuilMinimum  Int       @default(0)
+  photoUrl      String?
+  familleId     String
+  maisonId      String
+  fournisseurId String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  famille       Famille   @relation(fields: [familleId], references: [id], onDelete: Restrict)
+  maison        Maison    @relation(fields: [maisonId], references: [id], onDelete: Restrict)
+  fournisseur   Fournisseur @relation(fields: [fournisseurId], references: [id], onDelete: Restrict)
+  mouvements    MouvementStock[]
+  lignesCmdFourn LigneCommandeFournisseur[]
+  lignesCmdClient LigneCommandeClient[]
+
+  @@index([familleId])
+  @@index([maisonId])
+  @@index([fournisseurId])
+  @@index([seuilMinimum])
+  @@index([reference])
+}
+
+model MouvementStock {
+  id        String            @id @default(cuid())
+  articleId String
+  quantite  Int
+  type      TypeMouvementStock
+  motif     String?
+  createdAt DateTime          @default(now())
+  article   Article           @relation(fields: [articleId], references: [id], onDelete: Restrict)
+
+  @@index([articleId])
+  @@index([createdAt])
+  @@index([articleId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Commandes fournisseurs
+// ---------------------------------------------------------------------------
+
+model CommandeFournisseur {
+  id            String                    @id @default(cuid())
+  fournisseurId String
+  statut        StatutCommandeFournisseur  @default(BROUILLON)
+  createdAt     DateTime                  @default(now())
+  updatedAt     DateTime                  @updatedAt
+  fournisseur   Fournisseur               @relation(fields: [fournisseurId], references: [id], onDelete: Restrict)
+  lignes        LigneCommandeFournisseur[]
+
+  @@index([fournisseurId])
+  @@index([createdAt])
+  @@index([statut])
+}
+
+model LigneCommandeFournisseur {
+  id           String               @id @default(cuid())
+  commandeId   String
+  articleId    String
+  quantite     Int
+  prixUnitaire Decimal?             @db.Decimal(10, 2)
+  commande     CommandeFournisseur  @relation(fields: [commandeId], references: [id], onDelete: Cascade)
+  article      Article              @relation(fields: [articleId], references: [id], onDelete: Restrict)
+
+  @@index([commandeId])
+  @@index([articleId])
+}
+
+// ---------------------------------------------------------------------------
+// Commandes clients (e-commerce)
+// ---------------------------------------------------------------------------
+
+model CommandeClient {
+  id           String               @id @default(cuid())
+  clientId     String
+  statut       StatutCommandeClient  @default(PANIER)
+  total        Decimal               @db.Decimal(10, 2) @default(0)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  client       Client                @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  lignes       LigneCommandeClient[]
+
+  @@index([clientId])
+  @@index([createdAt])
+  @@index([statut])
+}
+
+model LigneCommandeClient {
+  id            String          @id @default(cuid())
+  commandeId    String
+  articleId     String
+  quantite      Int
+  prixUnitaire  Decimal         @db.Decimal(10, 2)
+  commande      CommandeClient  @relation(fields: [commandeId], references: [id], onDelete: Cascade)
+  article       Article         @relation(fields: [articleId], references: [id], onDelete: Restrict)
+
+  @@index([commandeId])
+  @@index([articleId])
+}

@@ -1,0 +1,52 @@
+# Dependencies
+node_modules
+.pnpm-store
+
+# Build / Turbo
+.turbo
+dist
+.next
+out
+build
+*.tsbuildinfo
+
+# Environment
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# IDE
+.idea
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Testing
+coverage
+.nyc_output
+
+# Prisma
+packages/database/prisma/migrations/**/migration_lock.toml
+
+# Electron
+apps/desktop/out
+apps/desktop/dist
+*.exe
+*.dmg
+*.AppImage
+
+# Misc
+*.pem
+.cache
+.vercel
